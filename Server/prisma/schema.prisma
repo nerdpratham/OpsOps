@@ -1,0 +1,208 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// OpsOps lives in the `ops` Postgres schema of the same database as the CRM.
+//
+// CRM entities are referenced by id only (plain String columns, prefixed `crm`
+// or named `*UserId`), with NO foreign keys into the CRM's `public` tables.
+// That keeps the two apps' migrations independent: neither app can drop or
+// alter the other's tables. The CRM remains the source of truth for:
+//   users (employees), plants (clients), contacts, verticals, leads.
+// ─────────────────────────────────────────────────────────────────────────────
+
+enum ProjectStatus {
+  PLANNING
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  IN_REVIEW
+  BLOCKED
+  DONE
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum MilestoneStatus {
+  PENDING
+  IN_PROGRESS
+  ACHIEVED
+  MISSED
+}
+
+enum ProjectRole {
+  MANAGER
+  MEMBER
+  VIEWER
+}
+
+// ─── Projects ───────────────────────────────────────────────────────────────
+// Usually created by converting a CRM lead (see POST /projects/from-lead/:id).
+model Project {
+  id          String        @id @default(cuid())
+  number      Int           @unique @default(autoincrement()) // shown as PRJ-0001
+  name        String
+  description String?
+  status      ProjectStatus @default(PLANNING)
+  priority    Priority      @default(MEDIUM)
+
+  // Links into the CRM (ids from leads/Server). Nullable: internal projects
+  // need not originate from a lead.
+  crmLeadId    String? @unique @map("crm_lead_id")
+  crmPlantId   String? @map("crm_plant_id")
+  crmContactId String? @map("crm_contact_id")
+  crmVerticalId String? @map("crm_vertical_id")
+
+  ownerUserId     String    @map("owner_user_id") // CRM users.id
+  createdByUserId String    @map("created_by_user_id")
+  startDate       DateTime? @map("start_date")
+  dueDate         DateTime? @map("due_date")
+  completedAt     DateTime? @map("completed_at")
+  budget          Decimal?  @db.Decimal(14, 2)
+
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  members    ProjectMember[]
+  milestones Milestone[]
+  tasks      Task[]
+  activity   ActivityLog[]
+
+  @@index([status])
+  @@index([ownerUserId])
+  @@index([crmPlantId])
+  @@index([deletedAt])
+  @@map("projects")
+}
+
+model ProjectMember {
+  id        String      @id @default(cuid())
+  projectId String      @map("project_id")
+  project   Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  userId    String      @map("user_id") // CRM users.id
+  role      ProjectRole @default(MEMBER)
+  createdAt DateTime    @default(now()) @map("created_at")
+
+  @@unique([projectId, userId])
+  @@index([userId])
+  @@map("project_members")
+}
+
+// ─── Milestones ─────────────────────────────────────────────────────────────
+model Milestone {
+  id           String          @id @default(cuid())
+  projectId    String          @map("project_id")
+  project      Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title        String
+  description  String?
+  status       MilestoneStatus @default(PENDING)
+  dueDate      DateTime?       @map("due_date")
+  displayOrder Int             @default(0) @map("display_order")
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime        @updatedAt @map("updated_at")
+
+  tasks Task[]
+
+  @@index([projectId])
+  @@map("milestones")
+}
+
+// ─── Tasks ──────────────────────────────────────────────────────────────────
+model Task {
+  id             String     @id @default(cuid())
+  projectId      String     @map("project_id")
+  project        Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  milestoneId    String?    @map("milestone_id")
+  milestone      Milestone? @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+  parentTaskId   String?    @map("parent_task_id")
+  parentTask     Task?      @relation("Subtasks", fields: [parentTaskId], references: [id], onDelete: Cascade)
+  subtasks       Task[]     @relation("Subtasks")
+  title          String
+  description    String?
+  status         TaskStatus @default(TODO)
+  priority       Priority   @default(MEDIUM)
+  assigneeUserId String?    @map("assignee_user_id") // CRM users.id
+  createdByUserId String    @map("created_by_user_id")
+  startDate      DateTime?  @map("start_date")
+  dueDate        DateTime?  @map("due_date")
+  completedAt    DateTime?  @map("completed_at")
+  estimateHours  Decimal?   @map("estimate_hours") @db.Decimal(7, 2)
+  position       Int        @default(0) // ordering within a board column
+  createdAt      DateTime   @default(now()) @map("created_at")
+  updatedAt      DateTime   @updatedAt @map("updated_at")
+  deletedAt      DateTime?  @map("deleted_at")
+
+  comments    TaskComment[]
+  timeEntries TimeEntry[]
+
+  @@index([projectId, status])
+  @@index([assigneeUserId])
+  @@index([milestoneId])
+  @@index([deletedAt])
+  @@map("tasks")
+}
+
+model TaskComment {
+  id           String   @id @default(cuid())
+  taskId       String   @map("task_id")
+  task         Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  authorUserId String   @map("author_user_id")
+  body         String
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@index([taskId])
+  @@map("task_comments")
+}
+
+// ─── Time tracking ──────────────────────────────────────────────────────────
+model TimeEntry {
+  id         String   @id @default(cuid())
+  taskId     String   @map("task_id")
+  task       Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  userId     String   @map("user_id")
+  workDate   DateTime @map("work_date") @db.Date
+  hours      Decimal  @db.Decimal(5, 2)
+  note       String?
+  isBillable Boolean  @default(true) @map("is_billable")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@index([taskId])
+  @@index([userId, workDate])
+  @@map("time_entries")
+}
+
+// ─── Audit trail ────────────────────────────────────────────────────────────
+model ActivityLog {
+  id        String   @id @default(cuid())
+  projectId String   @map("project_id")
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  actorUserId String @map("actor_user_id")
+  entity    String // "project" | "task" | "milestone" | ...
+  entityId  String   @map("entity_id")
+  action    String // "created" | "updated" | "status_changed" | ...
+  meta      Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([projectId, createdAt])
+  @@map("activity_logs")
+}

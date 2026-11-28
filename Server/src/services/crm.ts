@@ -1,0 +1,67 @@
+// Client for the LeadOps CRM API. The CRM owns users, plants, contacts, verticals
+// and leads; OpsOps stores only their ids and reads details from here, forwarding
+// the caller's own bearer token so the CRM applies its own auth rules.
+
+const CRM_API_URL = process.env.CRM_API_URL ?? 'http://localhost:3000'
+
+export type CrmUser = {
+  id: string
+  email: string
+  userName?: string | null
+  role?: string
+  department?: string | null
+  isActive?: boolean
+}
+
+export type CrmLead = {
+  id: string
+  plantId: string
+  plant?: { id: string; plantName: string; companyName: string | null }
+  verticalId: string | null
+  vertical?: { id: string; verticalName: string } | null
+  contactId: string | null
+  assignedToUserId: string | null
+  status?: { id: string; statusName: string; statusCategory: string | null } | null
+  remark: string | null
+}
+
+export class CrmError extends Error {
+  constructor(public status: number, message: string) {
+    super(message)
+  }
+}
+
+async function crmFetch<T>(path: string, token: string): Promise<T> {
+  let res: Response
+  try {
+    res = await fetch(`${CRM_API_URL}${path}`, {
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    })
+  } catch {
+    throw new CrmError(502, 'Cannot reach the CRM API.')
+  }
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new CrmError(res.status, (data as { error?: string }).error ?? 'CRM request failed.')
+  return data as T
+}
+
+// Short per-token cache so role checks don't call the CRM on every request.
+const meCache = new Map<string, { user: CrmUser; expires: number }>()
+
+export async function getMe(token: string): Promise<CrmUser> {
+  const hit = meCache.get(token)
+  if (hit && hit.expires > Date.now()) return hit.user
+  const { user } = await crmFetch<{ user: CrmUser }>('/auth/me', token)
+  meCache.set(token, { user, expires: Date.now() + 60_000 })
+  return user
+}
+
+// CRM responses are wrapped ({ lead }, { leads }, { users }, { plants }); unwrap here.
+export const crm = {
+  getMe,
+  getLead: async (id: string, token: string) =>
+    (await crmFetch<{ lead: CrmLead }>(`/leads/${encodeURIComponent(id)}`, token)).lead,
+  listLeads: async (token: string) => (await crmFetch<{ leads: CrmLead[] }>('/leads', token)).leads,
+  listUsers: async (token: string) => (await crmFetch<{ users: CrmUser[] }>('/users', token)).users,
+  listPlants: async (token: string) => (await crmFetch<{ plants: unknown[] }>('/plants', token)).plants,
+}
