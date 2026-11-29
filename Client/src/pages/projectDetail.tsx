@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { api, projectCode, userLabel, CRM_APP_URL } from '../lib/api'
-import type { BillingStatus, CrmUser, Priority, ProjectDetail as Detail, ProjectStatus, ProjectType, Task, TaskStatus } from '../lib/api'
+import { api, plantLabel, projectCode, userLabel, CRM_APP_URL } from '../lib/api'
+import type { BillingStatus, Lookups, Priority, ProjectDetail as Detail, ProjectStatus, ProjectType, Task, TaskStatus } from '../lib/api'
 import { Badge, ErrorNote, ProgressBar } from '../components/ui'
 import { BILLING_STATUS, PRIORITY, PROJECT_STATUS, PROJECT_TYPE, TASK_STATUS, fmtDate, fmtMoney, selectCls } from '../lib/format'
 
@@ -67,7 +67,8 @@ function BillingPanel({ project, onPatch }: { project: Detail; onPatch: (body: o
   )
 }
 
-export default function ProjectDetail({ id, users, onBack }: { id: string; users: CrmUser[]; onBack: () => void }) {
+export default function ProjectDetail({ id, lookups, onBack }: { id: string; lookups: Lookups; onBack: () => void }) {
+  const { users, plants, verticals } = lookups
   const [project, setProject] = useState<Detail | null>(null)
   const [tasks, setTasks] = useState<Task[]>([])
   const [error, setError] = useState('')
@@ -120,7 +121,12 @@ export default function ProjectDetail({ id, users, onBack }: { id: string; users
           <div>
             <div className="text-xs text-gray-400">{projectCode(project.number)}</div>
             <h2 className="text-xl font-bold text-gray-900">{project.name}</h2>
-            {project.description && <p className="mt-1 text-sm text-gray-500 max-w-2xl">{project.description}</p>}
+            {project.description && <p className="mt-1 text-sm text-gray-500 max-w-2xl whitespace-pre-line">{project.description}</p>}
+            <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-gray-500">
+              <span>Client: <b className="font-medium text-gray-700">{(() => { const p = plants.find((x) => x.id === project.crmPlantId); return p ? plantLabel(p) : project.crmPlantId ? '—' : 'Internal' })()}</b></span>
+              <span>Vertical: <b className="font-medium text-gray-700">{verticals.find((v) => v.id === project.crmVerticalId)?.verticalName ?? '—'}</b></span>
+              <span>Priority: <b className={PRIORITY[project.priority].cls}>{PRIORITY[project.priority].label}</b></span>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <select
@@ -141,7 +147,14 @@ export default function ProjectDetail({ id, users, onBack }: { id: string; users
             <select className={selectCls} value={project.ownerUserId} onChange={(e) => patchProject({ ownerUserId: e.target.value })}>
               {users.map((u) => <option key={u.id} value={u.id}>{userLabel(users, u.id)}</option>)}
             </select>
-            <input type="date" className={selectCls} value={project.dueDate?.slice(0, 10) ?? ''} onChange={(e) => patchProject({ dueDate: e.target.value || null })} />
+            <label className="flex items-center gap-1 text-xs text-gray-400">
+              Start
+              <input type="date" className={selectCls} value={project.startDate?.slice(0, 10) ?? ''} onChange={(e) => patchProject({ startDate: e.target.value || null })} />
+            </label>
+            <label className="flex items-center gap-1 text-xs text-gray-400">
+              Due
+              <input type="date" className={selectCls} value={project.dueDate?.slice(0, 10) ?? ''} min={project.startDate?.slice(0, 10)} onChange={(e) => patchProject({ dueDate: e.target.value || null })} />
+            </label>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-6 text-sm text-gray-500">

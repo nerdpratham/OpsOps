@@ -152,18 +152,46 @@ router.get('/:id', async (req: AuthRequest, res: Response) => {
   res.json(withP)
 })
 
+function assertDateOrder(start?: Date | null, due?: Date | null) {
+  if (start && due && due < start) throw new HttpError(400, 'Due date cannot be before the start date.')
+}
+
 // POST /projects
 router.post('/', async (req: AuthRequest, res: Response) => {
-  const data = parse(projectInput, req.body)
+  const { memberUserIds = [], ...data } = parse(
+    projectInput.extend({
+      name: z.string().trim().min(1, 'Project name is required.'),
+      memberUserIds: z.array(z.string()).optional(),
+    }),
+    req.body,
+  )
+  assertDateOrder(data.startDate, data.dueDate)
+
+  // A contact must belong to the chosen client plant (both live in the CRM).
+  if (data.crmContactId) {
+    if (!data.crmPlantId) throw new HttpError(400, 'Choose a client before choosing a contact.')
+    const contacts = await crm.listContacts(req.token!, data.crmPlantId)
+    if (!contacts.some((c) => c.id === data.crmContactId)) {
+      throw new HttpError(400, 'That contact does not belong to the selected client.')
+    }
+  }
+
   const ownerUserId = data.ownerUserId ?? req.userId!
+  const memberIds = [...new Set(memberUserIds)].filter((id) => id !== ownerUserId)
   const project = await prisma.project.create({
     data: {
       ...data,
+      budget: data.type === 'POC' ? null : data.budget,
       ...resolveBilling(null, data),
       completedAt: data.status === 'COMPLETED' ? new Date() : null,
       ownerUserId,
       createdByUserId: req.userId!,
-      members: { create: { userId: ownerUserId, role: 'MANAGER' } },
+      members: {
+        create: [
+          { userId: ownerUserId, role: 'MANAGER' as const },
+          ...memberIds.map((userId) => ({ userId, role: 'MEMBER' as const })),
+        ],
+      },
     },
   })
   await logActivity(project.id, req.userId!, 'project', project.id, 'created', { type: project.type })
@@ -219,6 +247,10 @@ router.patch('/:id', async (req: AuthRequest, res: Response) => {
   const data = parse(projectInput.partial(), req.body)
   const before = await prisma.project.findFirst({ where: { id: req.params.id as string, deletedAt: null } })
   if (!before) throw new HttpError(404, 'Project not found.')
+  assertDateOrder(
+    data.startDate !== undefined ? data.startDate : before.startDate,
+    data.dueDate !== undefined ? data.dueDate : before.dueDate,
+  )
   const billing = resolveBilling(before, data)
   const project = await prisma.project.update({
     where: { id: before.id },

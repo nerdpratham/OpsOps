@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { api, projectCode, userLabel } from '../lib/api'
-import type { BillingStatus, CrmUser, Project, ProjectStatus, ProjectSummary, ProjectType } from '../lib/api'
+import { api, plantLabel, projectCode, userLabel } from '../lib/api'
+import type { BillingStatus, Lookups, Project, ProjectStatus, ProjectSummary, ProjectType } from '../lib/api'
 import { Badge, ErrorNote, ProgressBar } from '../components/ui'
+import NewProjectModal from '../components/NewProjectModal'
 import { BILLING_STATUS, PROJECT_STATUS, PROJECT_TYPE, fmtDate, fmtMoney, selectCls } from '../lib/format'
 
 const TAB_KEY = 'opsops_projects_tab'
@@ -14,7 +15,11 @@ function readTab(): ProjectType {
   }
 }
 
-export default function Projects({ users, onOpen }: { users: CrmUser[]; onOpen: (id: string) => void }) {
+type Props = { lookups: Lookups; currentUserId: string; onOpen: (id: string) => void }
+
+export default function Projects({ lookups, currentUserId, onOpen }: Props) {
+  const { users, plants } = lookups
+  const [creating, setCreating] = useState(false)
   const [tab, setTab] = useState<ProjectType>(readTab)
   const [projects, setProjects] = useState<Project[]>([])
   const [summary, setSummary] = useState<ProjectSummary | null>(null)
@@ -22,7 +27,6 @@ export default function Projects({ users, onOpen }: { users: CrmUser[]; onOpen: 
   const [billing, setBilling] = useState<BillingStatus | ''>('')
   const [mine, setMine] = useState(false)
   const [error, setError] = useState('')
-  const [name, setName] = useState('')
 
   function switchTab(t: ProjectType) {
     setTab(t)
@@ -42,19 +46,12 @@ export default function Projects({ users, onOpen }: { users: CrmUser[]; onOpen: 
     return () => { live = false }
   }, [tab, status, billing, mine])
 
-  async function create(e: React.FormEvent) {
-    e.preventDefault()
-    if (!name.trim()) return
-    try {
-      const p = await api<Project>('/projects', { method: 'POST', body: { name: name.trim(), type: tab } })
-      setName('')
-      onOpen(p.id)
-    } catch (err) {
-      setError((err as Error).message)
-    }
-  }
-
   const isBillable = tab === 'BILLABLE'
+  const clientName = (id: string | null) => {
+    if (!id) return 'Internal'
+    const p = plants.find((x) => x.id === id)
+    return p ? plantLabel(p) : '—'
+  }
 
   return (
     <div className="flex flex-col gap-5">
@@ -103,17 +100,29 @@ export default function Projects({ users, onOpen }: { users: CrmUser[]; onOpen: 
         <label className="flex items-center gap-2 text-sm text-gray-600">
           <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> My projects
         </label>
-        <form onSubmit={create} className="ml-auto flex gap-2">
-          <input className={selectCls} placeholder={`New ${PROJECT_TYPE[tab].label.toLowerCase()} project…`} value={name} onChange={(e) => setName(e.target.value)} />
-          <button className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Create</button>
-        </form>
+        <button
+          onClick={() => setCreating(true)}
+          className="ml-auto rounded-xl bg-gradient-to-r from-rose-400 to-orange-400 px-4 py-2 text-sm font-semibold text-white shadow-md shadow-orange-200 hover:from-rose-500 hover:to-orange-500"
+        >
+          + New project
+        </button>
       </div>
+      {creating && (
+        <NewProjectModal
+          lookups={lookups}
+          currentUserId={currentUserId}
+          defaultType={tab}
+          onClose={() => setCreating(false)}
+          onCreated={(p) => { setCreating(false); onOpen(p.id) }}
+        />
+      )}
       <ErrorNote error={error} />
       <div className="overflow-x-auto rounded-2xl border border-gray-100 bg-white">
         <table className="w-full text-sm">
           <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-400">
             <tr>
               <th className="px-4 py-3">Project</th>
+              <th className="px-4 py-3">Client</th>
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3">Owner</th>
               <th className="px-4 py-3 w-48">Progress</th>
@@ -130,6 +139,7 @@ export default function Projects({ users, onOpen }: { users: CrmUser[]; onOpen: 
                   <div className="font-medium text-gray-900">{p.name}</div>
                   <div className="text-xs text-gray-400">{projectCode(p.number)}</div>
                 </td>
+                <td className="px-4 py-3 text-gray-600">{clientName(p.crmPlantId)}</td>
                 <td className="px-4 py-3"><Badge {...PROJECT_STATUS[p.status]} /></td>
                 <td className="px-4 py-3 text-gray-600">{userLabel(users, p.ownerUserId)}</td>
                 <td className="px-4 py-3">
@@ -144,8 +154,8 @@ export default function Projects({ users, onOpen }: { users: CrmUser[]; onOpen: 
             ))}
             {projects.length === 0 && !error && (
               <tr>
-                <td colSpan={isBillable ? 8 : 6} className="px-4 py-10 text-center text-gray-400">
-                  {isBillable ? 'No billable projects here. Convert a lead from the CRM to start one.' : 'No demo / POC projects yet.'}
+                <td colSpan={isBillable ? 9 : 7} className="px-4 py-10 text-center text-gray-400">
+                  {isBillable ? 'No billable projects here. Click "+ New project" or convert a lead from the CRM.' : 'No demo / POC projects yet. Click "+ New project" to add one.'}
                 </td>
               </tr>
             )}

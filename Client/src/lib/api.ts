@@ -11,6 +11,15 @@ export type AuthResponse = { accessToken: string; user: AuthUser }
 
 // ─── CRM entities (read-only here) ───────────────────────────────────────────
 export type CrmUser = { id: string; userName: string | null; email: string; role: string; department: string | null }
+export type CrmPlant = { id: string; plantName: string; companyName: string | null; location?: { city: string; state: string | null } | null }
+export type CrmVertical = { id: string; verticalName: string }
+export type CrmContact = { id: string; plantId: string; contactPersonName: string; designation: string | null; mailId: string | null; isPrimaryContact: boolean }
+
+/** CRM reference data loaded once in App and passed down. */
+export type Lookups = { users: CrmUser[]; plants: CrmPlant[]; verticals: CrmVertical[] }
+
+export const plantLabel = (p: CrmPlant) =>
+  p.companyName && p.companyName !== p.plantName ? `${p.companyName} · ${p.plantName}` : p.plantName
 export type CrmLead = {
   id: string
   plantId: string
@@ -50,6 +59,8 @@ export type Project = {
   paidAt: string | null
   crmLeadId: string | null
   crmPlantId: string | null
+  crmContactId: string | null
+  crmVerticalId: string | null
   ownerUserId: string
   startDate: string | null
   dueDate: string | null

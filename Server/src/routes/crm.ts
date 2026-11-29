@@ -15,6 +15,16 @@ router.get('/plants', async (req: AuthRequest, res: Response) => {
   res.json({ plants: await crm.listPlants(req.token!) })
 })
 
+router.get('/verticals', async (req: AuthRequest, res: Response) => {
+  res.json({ verticals: await crm.listVerticals(req.token!) })
+})
+
+// GET /crm/contacts?plantId=...
+router.get('/contacts', async (req: AuthRequest, res: Response) => {
+  const plantId = typeof req.query.plantId === 'string' ? req.query.plantId : undefined
+  res.json({ contacts: await crm.listContacts(req.token!, plantId) })
+})
+
 // CRM leads, each flagged with the OpsOps project it was converted to (if any).
 router.get('/leads', async (req: AuthRequest, res: Response) => {
   const leads = await crm.listLeads(req.token!)

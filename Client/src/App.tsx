@@ -5,7 +5,7 @@ import ProjectDetail from './pages/projectDetail'
 import MyTasks from './pages/myTasks'
 import CrmLeads from './pages/crmLeads'
 import { api, getToken, clearToken, userLabel } from './lib/api'
-import type { AuthUser, CrmUser } from './lib/api'
+import type { AuthUser, CrmPlant, CrmUser, CrmVertical, Lookups } from './lib/api'
 
 type View = { page: 'projects' } | { page: 'project'; id: string } | { page: 'tasks' } | { page: 'leads' }
 
@@ -19,6 +19,8 @@ export default function App() {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [restoring, setRestoring] = useState(() => Boolean(getToken()))
   const [users, setUsers] = useState<CrmUser[]>([])
+  const [plants, setPlants] = useState<CrmPlant[]>([])
+  const [verticals, setVerticals] = useState<CrmVertical[]>([])
   const [view, setView] = useState<View>({ page: 'projects' })
 
   useEffect(() => {
@@ -29,11 +31,14 @@ export default function App() {
       .finally(() => setRestoring(false))
   }, [])
 
-  // CRM employees, used to show names and assign owners/tasks.
+  // CRM reference data: employees (owners/assignees), client plants and verticals.
   useEffect(() => {
     if (!user) return
     api<{ users: CrmUser[] }>('/crm/users').then((r) => setUsers(r.users)).catch(() => setUsers([]))
+    api<{ plants: CrmPlant[] }>('/crm/plants').then((r) => setPlants(r.plants)).catch(() => setPlants([]))
+    api<{ verticals: CrmVertical[] }>('/crm/verticals').then((r) => setVerticals(r.verticals)).catch(() => setVerticals([]))
   }, [user])
+  const lookups: Lookups = { users, plants, verticals }
 
   function signOut() {
     clearToken()
@@ -67,8 +72,8 @@ export default function App() {
       </aside>
       <main className="flex-1 p-4 md:p-8 flex flex-col gap-6">
         {view.page !== 'project' && <h1 className="text-2xl font-bold text-gray-900">{title}</h1>}
-        {view.page === 'projects' && <Projects users={users} onOpen={openProject} />}
-        {view.page === 'project' && <ProjectDetail id={view.id} users={users} onBack={() => setView({ page: 'projects' })} />}
+        {view.page === 'projects' && <Projects lookups={lookups} currentUserId={user.id} onOpen={openProject} />}
+        {view.page === 'project' && <ProjectDetail id={view.id} lookups={lookups} onBack={() => setView({ page: 'projects' })} />}
         {view.page === 'tasks' && <MyTasks onOpenProject={openProject} />}
         {view.page === 'leads' && <CrmLeads onOpenProject={openProject} />}
       </main>

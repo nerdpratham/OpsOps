@@ -64,4 +64,10 @@ export const crm = {
   listLeads: async (token: string) => (await crmFetch<{ leads: CrmLead[] }>('/leads', token)).leads,
   listUsers: async (token: string) => (await crmFetch<{ users: CrmUser[] }>('/users', token)).users,
   listPlants: async (token: string) => (await crmFetch<{ plants: unknown[] }>('/plants', token)).plants,
+  listVerticals: async (token: string) => (await crmFetch<{ verticals: unknown[] }>('/verticals', token)).verticals,
+  listContacts: async (token: string, plantId?: string) =>
+    (await crmFetch<{ contacts: { id: string; plantId: string }[] }>(
+      plantId ? `/contacts?plantId=${encodeURIComponent(plantId)}` : '/contacts',
+      token,
+    )).contacts,
 }
