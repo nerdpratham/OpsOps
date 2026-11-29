@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Login from './pages/login'
 import Projects from './pages/projects'
 import ProjectDetail from './pages/projectDetail'
 import MyTasks from './pages/myTasks'
 import CrmLeads from './pages/crmLeads'
 import ThemeToggle from './components/ThemeToggle'
-import { api, getToken, clearToken, userLabel } from './lib/api'
-import type { AuthUser, CrmPlant, CrmUser, CrmVertical, Lookups } from './lib/api'
+import { api, getToken, setToken, clearToken, userLabel } from './lib/api'
+import type { AuthResponse, AuthUser, CrmPlant, CrmUser, CrmVertical, Lookups } from './lib/api'
 
 type View = { page: 'projects' } | { page: 'project'; id: string } | { page: 'tasks' } | { page: 'leads' }
 
@@ -16,21 +16,41 @@ const NAV: { page: View['page']; label: string }[] = [
   { page: 'leads', label: 'CRM leads' },
 ]
 
+// Result of a Microsoft sign-in redirect (?ms_code=… or ?ms_error=…), read once.
+function readMicrosoftReturn() {
+  const p = new URLSearchParams(window.location.search)
+  return { code: p.get('ms_code'), error: p.get('ms_error') }
+}
+
 export default function App() {
+  const [msReturn] = useState(readMicrosoftReturn)
   const [user, setUser] = useState<AuthUser | null>(null)
-  const [restoring, setRestoring] = useState(() => Boolean(getToken()))
+  const [restoring, setRestoring] = useState(() => Boolean(getToken() || msReturn.code))
+  const [loginError, setLoginError] = useState(msReturn.error ?? '')
   const [users, setUsers] = useState<CrmUser[]>([])
   const [plants, setPlants] = useState<CrmPlant[]>([])
   const [verticals, setVerticals] = useState<CrmVertical[]>([])
   const [view, setView] = useState<View>({ page: 'projects' })
+  const exchangeStarted = useRef(false) // the one-time code must only be redeemed once (StrictMode runs effects twice)
 
   useEffect(() => {
+    // Back from Microsoft: clean the URL, then swap the one-time code for a token.
+    if (msReturn.code || msReturn.error) window.history.replaceState(null, '', window.location.pathname)
+    if (msReturn.code) {
+      if (exchangeStarted.current) return
+      exchangeStarted.current = true
+      api<AuthResponse>('/auth/microsoft/exchange', { method: 'POST', body: { code: msReturn.code }, auth: false })
+        .then((r) => { setToken(r.accessToken); setUser(r.user) })
+        .catch((e: Error) => setLoginError(e.message))
+        .finally(() => setRestoring(false))
+      return
+    }
     if (!getToken()) return
     api<{ user: AuthUser }>('/auth/me')
       .then((r) => setUser(r.user))
       .catch(() => clearToken())
       .finally(() => setRestoring(false))
-  }, [])
+  }, [msReturn])
 
   // CRM reference data: employees (owners/assignees), client plants and verticals.
   useEffect(() => {
@@ -43,11 +63,12 @@ export default function App() {
 
   function signOut() {
     clearToken()
+    setLoginError('')
     setUser(null)
   }
 
-  if (restoring) return <div className="h-screen flex items-center justify-center text-gray-400 text-sm">Loading…</div>
-  if (!user) return <Login onAuthed={setUser} />
+  if (restoring) return <div className="h-screen flex items-center justify-center text-gray-400 text-sm">Signing you in…</div>
+  if (!user) return <Login onAuthed={setUser} initialError={loginError} />
 
   const openProject = (id: string) => setView({ page: 'project', id })
   const active = view.page === 'project' ? 'projects' : view.page

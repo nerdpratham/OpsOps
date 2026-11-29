@@ -7,10 +7,13 @@ import projectRoutes from './routes/projects'
 import taskRoutes from './routes/tasks'
 import timeEntryRoutes from './routes/timeEntries'
 import { errorHandler } from './lib/http'
+import { describeMicrosoftConfig } from './services/microsoft'
 
 if (!process.env.JWT_SECRET || process.env.JWT_SECRET.startsWith('same-value-as')) {
   console.warn('[config] JWT_SECRET is not set to the CRM secret; CRM logins will be rejected.')
 }
+const msNote = describeMicrosoftConfig()
+if (msNote) console.warn(`[config] ${msNote}`)
 
 // Same safety nets as the CRM server.
 process.on('unhandledRejection', (reason) => {

@@ -56,6 +56,31 @@ export async function getMe(token: string): Promise<CrmUser> {
   return user
 }
 
+/**
+ * Find the active CRM user with this email (case-insensitive). If there is none
+ * and `create` is set, add them as an employee (no password; they sign in with
+ * Microsoft). Returns null when the user doesn't exist and creation is off.
+ */
+export async function findOrCreateCrmUser(
+  email: string,
+  opts: { create: boolean; userName?: string | null },
+  serviceToken: string,
+): Promise<CrmUser | null> {
+  const { users } = await crmFetch<{ users: CrmUser[] }>('/users', serviceToken)
+  const existing = users.find((u) => u.email.toLowerCase() === email.toLowerCase())
+  if (existing || !opts.create) return existing ?? null
+
+  const res = await fetch(`${CRM_API_URL}/users`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${serviceToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, userName: opts.userName ?? undefined, role: 'employee' }),
+  }).catch(() => null)
+  if (!res) throw new CrmError(502, 'Cannot reach the CRM API.')
+  // 400 here usually means the email exists but the account is deactivated.
+  if (!res.ok) throw new CrmError(403, 'Your account is disabled. Contact an administrator.')
+  return ((await res.json()) as { user: CrmUser }).user
+}
+
 // CRM responses are wrapped ({ lead }, { leads }, { users }, { plants }); unwrap here.
 export const crm = {
   getMe,
