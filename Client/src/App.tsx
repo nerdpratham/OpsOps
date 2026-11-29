@@ -4,6 +4,7 @@ import Projects from './pages/projects'
 import ProjectDetail from './pages/projectDetail'
 import MyTasks from './pages/myTasks'
 import CrmLeads from './pages/crmLeads'
+import ThemeToggle from './components/ThemeToggle'
 import { api, getToken, clearToken, userLabel } from './lib/api'
 import type { AuthUser, CrmPlant, CrmUser, CrmVertical, Lookups } from './lib/api'
 
@@ -54,7 +55,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-gray-50/60 md:flex">
-      <aside className="md:w-56 md:min-h-screen border-b md:border-b-0 md:border-r border-gray-100 bg-white p-4 flex md:flex-col gap-1">
+      <aside className="md:w-56 md:min-h-screen border-b md:border-b-0 md:border-r border-gray-100 bg-surface p-4 flex md:flex-col gap-1">
         <div className="mb-0 md:mb-6 mr-4 md:mr-0 px-2 text-lg font-bold bg-gradient-to-r from-rose-500 to-orange-500 bg-clip-text text-transparent">OpsOps</div>
         {NAV.map((n) => (
           <button
@@ -65,7 +66,8 @@ export default function App() {
             {n.label}
           </button>
         ))}
-        <div className="ml-auto md:ml-0 md:mt-auto flex md:flex-col gap-2 px-2 text-xs text-gray-500">
+        <div className="ml-auto md:ml-0 md:mt-auto flex flex-wrap items-center md:items-start md:flex-col gap-2 px-2 text-xs text-gray-500">
+          <ThemeToggle compact className="w-28 md:w-full" />
           <span>{userLabel(users, user.id) === 'Unknown user' ? user.email : userLabel(users, user.id)}</span>
           <button onClick={signOut} className="text-left text-gray-400 hover:text-gray-700">Sign out</button>
         </div>

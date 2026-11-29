@@ -1,5 +1,5 @@
 export function Badge({ label, cls }: { label: string; cls: string }) {
-  return <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${cls}`}>{label}</span>
+  return <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${cls}`}>{label}</span>
 }
 
 export function ProgressBar({ value }: { value: number }) {

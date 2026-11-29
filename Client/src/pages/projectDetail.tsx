@@ -15,7 +15,7 @@ function BillingPanel({ project, onPatch }: { project: Detail; onPatch: (body: o
   const current = project.billingStatus ?? 'NOT_DUE'
 
   return (
-    <div className="rounded-2xl border border-gray-100 bg-white p-5 flex flex-col gap-4">
+    <div className="rounded-2xl border border-gray-100 bg-surface p-5 flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="font-semibold text-gray-800">Billing</h3>
         <span className="text-xs text-gray-400">
@@ -32,7 +32,7 @@ function BillingPanel({ project, onPatch }: { project: Detail; onPatch: (body: o
               disabled={!allowed || s === current}
               onClick={() => onPatch({ billingStatus: s })}
               className={`rounded-full px-3 py-1 text-xs font-medium transition disabled:cursor-not-allowed
-                ${s === current ? BILLING_STATUS[s].cls + ' ring-2 ring-offset-1 ring-orange-200' : reached ? BILLING_STATUS[s].cls : 'bg-white border border-gray-200 text-gray-400'}
+                ${s === current ? BILLING_STATUS[s].cls + ' ring-2 ring-offset-1 ring-offset-surface ring-orange-200' : reached ? BILLING_STATUS[s].cls : 'bg-surface border border-gray-200 text-gray-400'}
                 ${allowed && s !== current ? 'hover:border-orange-300' : ''} ${!allowed && s !== current ? 'opacity-50' : ''}`}
             >
               {i + 1}. {BILLING_STATUS[s].label}
@@ -116,7 +116,7 @@ export default function ProjectDetail({ id, lookups, onBack }: { id: string; loo
       <button onClick={onBack} className="self-start text-sm text-gray-500 hover:text-gray-800">← Projects</button>
 
       {/* Header */}
-      <div className="rounded-2xl border border-gray-100 bg-white p-6 flex flex-col gap-4">
+      <div className="rounded-2xl border border-gray-100 bg-surface p-6 flex flex-col gap-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="text-xs text-gray-400">{projectCode(project.number)}</div>
@@ -192,7 +192,7 @@ export default function ProjectDetail({ id, lookups, onBack }: { id: string; loo
                 <span className="text-xs text-gray-400">{tasks.filter((t) => t.status === col).length}</span>
               </div>
               {tasks.filter((t) => t.status === col).map((t) => (
-                <div key={t.id} className="rounded-xl bg-white p-3 shadow-sm flex flex-col gap-2">
+                <div key={t.id} className="rounded-xl bg-surface p-3 shadow-sm flex flex-col gap-2">
                   <div className="text-sm font-medium text-gray-800">{t.title}</div>
                   <div className="flex items-center justify-between text-xs">
                     <span className={PRIORITY[t.priority].cls}>{PRIORITY[t.priority].label}</span>
@@ -219,7 +219,7 @@ export default function ProjectDetail({ id, lookups, onBack }: { id: string; loo
 
       {/* Milestones + activity */}
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="rounded-2xl border border-gray-100 bg-white p-5 flex flex-col gap-3">
+        <div className="rounded-2xl border border-gray-100 bg-surface p-5 flex flex-col gap-3">
           <h3 className="font-semibold text-gray-800">Milestones</h3>
           {project.milestones.map((m) => (
             <div key={m.id} className="flex items-center justify-between text-sm">
@@ -234,7 +234,7 @@ export default function ProjectDetail({ id, lookups, onBack }: { id: string; loo
             <button className="rounded-xl border border-gray-200 px-3 text-sm text-gray-700 hover:bg-gray-50">Add</button>
           </form>
         </div>
-        <div className="rounded-2xl border border-gray-100 bg-white p-5 flex flex-col gap-2">
+        <div className="rounded-2xl border border-gray-100 bg-surface p-5 flex flex-col gap-2">
           <h3 className="font-semibold text-gray-800">Activity</h3>
           {project.activity.map((a) => (
             <div key={a.id} className="text-sm text-gray-600">

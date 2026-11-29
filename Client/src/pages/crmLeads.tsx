@@ -32,7 +32,7 @@ export default function CrmLeads({ onOpenProject }: { onOpenProject: (id: string
   return (
     <div className="flex flex-col gap-4">
       <ErrorNote error={error} />
-      <div className="overflow-x-auto rounded-2xl border border-gray-100 bg-white">
+      <div className="overflow-x-auto rounded-2xl border border-gray-100 bg-surface">
         <table className="w-full text-sm">
           <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-400">
             <tr>
@@ -64,7 +64,7 @@ export default function CrmLeads({ onOpenProject }: { onOpenProject: (id: string
                       <button disabled={busy === l.id} onClick={() => convert(l, 'BILLABLE')} title={PROJECT_TYPE.BILLABLE.hint} className="rounded-xl bg-gradient-to-r from-rose-400 to-orange-400 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60">
                         Billable
                       </button>
-                      <button disabled={busy === l.id} onClick={() => convert(l, 'POC')} title={PROJECT_TYPE.POC.hint} className="rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60">
+                      <button disabled={busy === l.id} onClick={() => convert(l, 'POC')} title={PROJECT_TYPE.POC.hint} className="rounded-xl border border-gray-200 bg-surface px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60">
                         Demo / POC
                       </button>
                     </div>

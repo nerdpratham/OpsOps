@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Button from '../components/Button'
 import Input from '../components/Input'
+import ThemeToggle from '../components/ThemeToggle'
 import { api, setToken, CRM_URL } from '../lib/api'
 import type { AuthResponse, AuthUser } from '../lib/api'
 
@@ -40,8 +41,9 @@ export default function Login({ onAuthed }: { onAuthed: (u: AuthUser) => void })
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-rose-50 via-white to-orange-50 px-4">
-      <form onSubmit={submit} className="w-full max-w-sm rounded-2xl bg-white p-8 shadow-xl shadow-orange-100 flex flex-col gap-5">
+    <div className="relative min-h-screen flex items-center justify-center bg-gradient-to-br from-rose-50 via-surface to-orange-50 px-4">
+      <ThemeToggle className="absolute right-4 top-4" />
+      <form onSubmit={submit} className="w-full max-w-sm rounded-2xl bg-surface p-8 shadow-xl shadow-orange-100 flex flex-col gap-5">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">OpsOps</h1>
           <p className="mt-1 text-sm text-gray-500">Sign in with your LeadOps account.</p>

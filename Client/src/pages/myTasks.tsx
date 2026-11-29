@@ -32,7 +32,7 @@ export default function MyTasks({ onOpenProject }: { onOpenProject: (id: string)
   return (
     <div className="flex flex-col gap-4">
       <ErrorNote error={error} />
-      <div className="rounded-2xl border border-gray-100 bg-white divide-y divide-gray-50">
+      <div className="rounded-2xl border border-gray-100 bg-surface divide-y divide-gray-50">
         {open.map((t) => (
           <div key={t.id} className="flex flex-wrap items-center gap-4 px-5 py-3">
             <div className="flex-1 min-w-48">

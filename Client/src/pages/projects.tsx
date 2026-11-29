@@ -61,7 +61,7 @@ export default function Projects({ lookups, currentUserId, onOpen }: Props) {
           <button
             key={t}
             onClick={() => switchTab(t)}
-            className={`rounded-2xl border px-4 py-2.5 text-left transition ${tab === t ? 'border-orange-300 bg-white shadow-sm' : 'border-transparent bg-gray-100/70 hover:bg-gray-100'}`}
+            className={`rounded-2xl border px-4 py-2.5 text-left transition ${tab === t ? 'border-orange-300 bg-surface shadow-sm' : 'border-transparent bg-gray-100/70 hover:bg-gray-100'}`}
           >
             <div className="flex items-center gap-2 text-sm font-semibold text-gray-800">
               {PROJECT_TYPE[t].label}
@@ -81,7 +81,7 @@ export default function Projects({ lookups, currentUserId, onOpen }: Props) {
               <button
                 key={b}
                 onClick={() => setBilling(billing === b ? '' : b)}
-                className={`rounded-2xl border bg-white p-4 text-left transition ${billing === b ? 'border-orange-300 ring-2 ring-orange-100' : 'border-gray-100 hover:border-gray-200'}`}
+                className={`rounded-2xl border bg-surface p-4 text-left transition ${billing === b ? 'border-orange-300 ring-2 ring-orange-100' : 'border-gray-100 hover:border-gray-200'}`}
               >
                 <Badge {...BILLING_STATUS[b]} />
                 <div className="mt-2 text-lg font-bold text-gray-900">{fmtMoney(s?.value ?? 0)}</div>
@@ -117,7 +117,7 @@ export default function Projects({ lookups, currentUserId, onOpen }: Props) {
         />
       )}
       <ErrorNote error={error} />
-      <div className="overflow-x-auto rounded-2xl border border-gray-100 bg-white">
+      <div className="overflow-x-auto rounded-2xl border border-gray-100 bg-surface">
         <table className="w-full text-sm">
           <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-400">
             <tr>

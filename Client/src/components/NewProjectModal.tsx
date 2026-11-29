@@ -4,7 +4,7 @@ import type { CrmContact, Lookups, Priority, Project, ProjectStatus, ProjectType
 import { PRIORITY, PROJECT_STATUS, PROJECT_TYPE } from '../lib/format'
 
 const field =
-  'w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-800 outline-none transition hover:border-gray-300 focus:bg-white focus:ring-2 focus:ring-orange-300 focus:border-transparent'
+  'w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-800 outline-none transition hover:border-gray-300 focus:bg-surface focus:ring-2 focus:ring-orange-300 focus:border-transparent'
 
 function Field({ label, required, hint, children }: { label: string; required?: boolean; hint?: string; children: React.ReactNode }) {
   return (
@@ -123,8 +123,8 @@ export default function NewProjectModal({ lookups, currentUserId, defaultType, o
   const err = (k: string) => errors[k] && <span className="text-xs text-red-500">{errors[k]}</span>
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-gray-900/40 px-4 py-8" onMouseDown={(e) => { if (e.target === e.currentTarget && !saving) onClose() }}>
-      <form onSubmit={submit} noValidate className="w-full max-w-2xl rounded-2xl bg-white shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/60 px-4 py-8" onMouseDown={(e) => { if (e.target === e.currentTarget && !saving) onClose() }}>
+      <form onSubmit={submit} noValidate className="w-full max-w-2xl rounded-2xl bg-surface shadow-2xl">
         <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
           <h2 className="text-lg font-bold text-gray-900">New project</h2>
           <button type="button" onClick={onClose} className="rounded-lg px-2 text-xl leading-none text-gray-400 hover:text-gray-700" aria-label="Close">×</button>
@@ -237,7 +237,7 @@ export default function NewProjectModal({ lookups, currentUserId, defaultType, o
         </div>
 
         <div className="flex justify-end gap-2 border-t border-gray-100 px-6 py-4">
-          <button type="button" onClick={onClose} disabled={saving} className="rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Cancel</button>
+          <button type="button" onClick={onClose} disabled={saving} className="rounded-xl border border-gray-200 bg-surface px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Cancel</button>
           <button type="submit" disabled={saving} className="rounded-xl bg-gradient-to-r from-rose-400 to-orange-400 px-5 py-2 text-sm font-semibold text-white shadow-md shadow-orange-200 hover:from-rose-500 hover:to-orange-500 disabled:opacity-60">
             {saving ? 'Creating…' : 'Create project'}
           </button>
