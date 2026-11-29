@@ -15,15 +15,16 @@ export default function Login({ onAuthed, initialError = '' }: { onAuthed: (u: A
   const [password, setPassword] = useState('')
   const [error, setError] = useState(initialError)
   const [loading, setLoading] = useState(false)
-  const [microsoft, setMicrosoft] = useState(false)
+  // Whether the server has Microsoft sign-in configured. The button always shows;
+  // when it isn't configured (or the server is unreachable), clicking explains why.
+  const [microsoft, setMicrosoft] = useState<'unknown' | 'on' | 'off'>('unknown')
   const [redirecting, setRedirecting] = useState(false)
 
-  // Only show the Microsoft button when the server has it configured.
   useEffect(() => {
     let live = true
     api<{ microsoft: boolean }>('/auth/providers', { auth: false })
-      .then((p) => { if (live) setMicrosoft(p.microsoft) })
-      .catch(() => { /* server unreachable: password login still shows */ })
+      .then((p) => { if (live) setMicrosoft(p.microsoft ? 'on' : 'off') })
+      .catch(() => { /* server unreachable: handled on click */ })
     return () => { live = false }
   }, [])
 
@@ -55,6 +56,16 @@ export default function Login({ onAuthed, initialError = '' }: { onAuthed: (u: A
   }
 
   function signInWithMicrosoft() {
+    if (microsoft === 'off') {
+      setError(import.meta.env.DEV
+        ? 'Microsoft sign-in isn\'t set up yet: add MS_CLIENT_ID and MS_CLIENT_SECRET to Server/.env and restart the API.'
+        : 'Microsoft sign-in isn\'t available yet. Please use your email and password, or ask an administrator.')
+      return
+    }
+    if (microsoft === 'unknown') {
+      setError('Cannot reach the server. Please try again.')
+      return
+    }
     setError('')
     setRedirecting(true)
     window.location.assign(`${BASE_URL}/auth/microsoft/login`)
@@ -69,29 +80,25 @@ export default function Login({ onAuthed, initialError = '' }: { onAuthed: (u: A
           <p className="mt-1 text-sm text-gray-500">Sign in with your LeadOps account.</p>
         </div>
 
-        {microsoft && (
-          <>
-            <button
-              type="button"
-              onClick={signInWithMicrosoft}
-              disabled={redirecting}
-              className="flex w-full items-center justify-center gap-3 rounded-xl border border-gray-300 bg-surface px-4 py-2.5 text-sm font-semibold text-gray-800 shadow-sm transition hover:bg-gray-50 active:scale-[0.98] disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-orange-300"
-            >
-              <svg className="h-4 w-4" viewBox="0 0 21 21" aria-hidden="true">
-                <rect x="1" y="1" width="9" height="9" fill="#f25022" />
-                <rect x="11" y="1" width="9" height="9" fill="#7fba00" />
-                <rect x="1" y="11" width="9" height="9" fill="#00a4ef" />
-                <rect x="11" y="11" width="9" height="9" fill="#ffb900" />
-              </svg>
-              {redirecting ? 'Redirecting to Microsoft…' : 'Sign in with Microsoft'}
-            </button>
-            <div className="flex items-center gap-3 text-xs text-gray-400">
-              <span className="h-px flex-1 bg-gray-200" />
-              or use email
-              <span className="h-px flex-1 bg-gray-200" />
-            </div>
-          </>
-        )}
+        <button
+          type="button"
+          onClick={signInWithMicrosoft}
+          disabled={redirecting}
+          className="flex w-full items-center justify-center gap-3 rounded-xl border border-gray-300 bg-surface px-4 py-2.5 text-sm font-semibold text-gray-800 shadow-sm transition hover:bg-gray-50 active:scale-[0.98] disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-orange-300"
+        >
+          <svg className="h-4 w-4" viewBox="0 0 21 21" aria-hidden="true">
+            <rect x="1" y="1" width="9" height="9" fill="#f25022" />
+            <rect x="11" y="1" width="9" height="9" fill="#7fba00" />
+            <rect x="1" y="11" width="9" height="9" fill="#00a4ef" />
+            <rect x="11" y="11" width="9" height="9" fill="#ffb900" />
+          </svg>
+          {redirecting ? 'Redirecting to Microsoft…' : 'Sign in with Microsoft'}
+        </button>
+        <div className="flex items-center gap-3 text-xs text-gray-400">
+          <span className="h-px flex-1 bg-gray-200" />
+          or use email
+          <span className="h-px flex-1 bg-gray-200" />
+        </div>
 
         <Input id="email" label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
         <Input id="password" label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
