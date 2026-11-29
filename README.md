@@ -21,7 +21,9 @@ opsops/
 
 ## Data model (`ops` schema)
 
-- **Project**: `PRJ-0001` numbering, status (planning → active → on hold → completed / cancelled), priority, dates, budget, CRM links, soft delete
+- **Project**: `PRJ-0001` numbering, status (planning → active → on hold → completed / cancelled), priority, dates, CRM links, soft delete. Two types:
+  - **Billable**: client work, **billed on completion**. Billing status runs *Not due → Ready to bill → Invoiced → Paid*: it becomes *Ready to bill* automatically when the project is completed, can't be invoiced before then, and an invoiced project can't be reopened. `budget` is the contract value; also stores the invoice number and invoiced/paid dates.
+  - **Demo / POC**: demos and proofs of concept. Never billed (billing fields stay empty), and time logged on them is always non-billable. Can be switched to Billable if it turns into paid work.
 - **ProjectMember**: CRM user + role (manager / member / viewer)
 - **Milestone**: per project, with status and due date
 - **Task**: board status (to do → in progress → in review → blocked → done), priority, assignee, estimate, subtasks, soft delete
@@ -35,7 +37,8 @@ opsops/
 | `GET /health` | Liveness |
 | `GET /auth/me` | Current user (from the CRM) |
 | `GET /crm/users` · `/crm/plants` · `/crm/leads` | CRM pass-throughs (leads include `opsProjectId` if already converted) |
-| `GET/POST /projects` · `GET/PATCH/DELETE /projects/:id` | Projects (`?status=`, `?mine=true`; list includes progress %) |
+| `GET/POST /projects` · `GET/PATCH/DELETE /projects/:id` | Projects (`?type=BILLABLE\|POC`, `?billingStatus=`, `?status=`, `?mine=true`; list includes progress %) |
+| `GET /projects/summary` | Project count per type, and billable contract value per billing status |
 | `POST /projects/from-lead/:leadId` | Convert a CRM lead into a project |
 | `POST/DELETE /projects/:id/members[/:userId]` | Membership |
 | `POST/PATCH/DELETE /projects/:id/milestones[/:milestoneId]` | Milestones |

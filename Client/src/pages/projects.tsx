@@ -1,32 +1,52 @@
 import { useEffect, useState } from 'react'
 import { api, projectCode, userLabel } from '../lib/api'
-import type { CrmUser, Project, ProjectStatus } from '../lib/api'
+import type { BillingStatus, CrmUser, Project, ProjectStatus, ProjectSummary, ProjectType } from '../lib/api'
 import { Badge, ErrorNote, ProgressBar } from '../components/ui'
-import { PROJECT_STATUS, fmtDate, selectCls } from '../lib/format'
+import { BILLING_STATUS, PROJECT_STATUS, PROJECT_TYPE, fmtDate, fmtMoney, selectCls } from '../lib/format'
+
+const TAB_KEY = 'opsops_projects_tab'
+
+function readTab(): ProjectType {
+  try {
+    return localStorage.getItem(TAB_KEY) === 'POC' ? 'POC' : 'BILLABLE'
+  } catch {
+    return 'BILLABLE'
+  }
+}
 
 export default function Projects({ users, onOpen }: { users: CrmUser[]; onOpen: (id: string) => void }) {
+  const [tab, setTab] = useState<ProjectType>(readTab)
   const [projects, setProjects] = useState<Project[]>([])
+  const [summary, setSummary] = useState<ProjectSummary | null>(null)
   const [status, setStatus] = useState<ProjectStatus | ''>('')
+  const [billing, setBilling] = useState<BillingStatus | ''>('')
   const [mine, setMine] = useState(false)
   const [error, setError] = useState('')
   const [name, setName] = useState('')
 
+  function switchTab(t: ProjectType) {
+    setTab(t)
+    setBilling('')
+    try { localStorage.setItem(TAB_KEY, t) } catch { /* storage unavailable */ }
+  }
+
   useEffect(() => {
-    const qs = new URLSearchParams()
+    const qs = new URLSearchParams({ type: tab })
     if (status) qs.set('status', status)
+    if (billing && tab === 'BILLABLE') qs.set('billingStatus', billing)
     if (mine) qs.set('mine', 'true')
     let live = true
-    api<Project[]>(`/projects?${qs}`)
-      .then((p) => { if (live) { setProjects(p); setError('') } })
+    Promise.all([api<Project[]>(`/projects?${qs}`), api<ProjectSummary>('/projects/summary')])
+      .then(([p, s]) => { if (live) { setProjects(p); setSummary(s); setError('') } })
       .catch((e: Error) => { if (live) setError(e.message) })
     return () => { live = false }
-  }, [status, mine])
+  }, [tab, status, billing, mine])
 
   async function create(e: React.FormEvent) {
     e.preventDefault()
     if (!name.trim()) return
     try {
-      const p = await api<Project>('/projects', { method: 'POST', body: { name: name.trim() } })
+      const p = await api<Project>('/projects', { method: 'POST', body: { name: name.trim(), type: tab } })
       setName('')
       onOpen(p.id)
     } catch (err) {
@@ -34,8 +54,47 @@ export default function Projects({ users, onOpen }: { users: CrmUser[]; onOpen: 
     }
   }
 
+  const isBillable = tab === 'BILLABLE'
+
   return (
     <div className="flex flex-col gap-5">
+      {/* Two branches of projects */}
+      <div className="flex flex-wrap gap-2">
+        {(['BILLABLE', 'POC'] as ProjectType[]).map((t) => (
+          <button
+            key={t}
+            onClick={() => switchTab(t)}
+            className={`rounded-2xl border px-4 py-2.5 text-left transition ${tab === t ? 'border-orange-300 bg-white shadow-sm' : 'border-transparent bg-gray-100/70 hover:bg-gray-100'}`}
+          >
+            <div className="flex items-center gap-2 text-sm font-semibold text-gray-800">
+              {PROJECT_TYPE[t].label}
+              <span className="rounded-full bg-gray-100 px-2 text-xs font-medium text-gray-500">{summary?.types[t] ?? 0}</span>
+            </div>
+            <div className="text-xs text-gray-400">{PROJECT_TYPE[t].hint}</div>
+          </button>
+        ))}
+      </div>
+
+      {/* Billing pipeline (billable only); click a card to filter */}
+      {isBillable && summary && (
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          {(Object.keys(BILLING_STATUS) as BillingStatus[]).map((b) => {
+            const s = summary.billing[b]
+            return (
+              <button
+                key={b}
+                onClick={() => setBilling(billing === b ? '' : b)}
+                className={`rounded-2xl border bg-white p-4 text-left transition ${billing === b ? 'border-orange-300 ring-2 ring-orange-100' : 'border-gray-100 hover:border-gray-200'}`}
+              >
+                <Badge {...BILLING_STATUS[b]} />
+                <div className="mt-2 text-lg font-bold text-gray-900">{fmtMoney(s?.value ?? 0)}</div>
+                <div className="text-xs text-gray-400">{s?.count ?? 0} project{(s?.count ?? 0) === 1 ? '' : 's'}</div>
+              </button>
+            )
+          })}
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center gap-3">
         <select className={selectCls} value={status} onChange={(e) => setStatus(e.target.value as ProjectStatus | '')}>
           <option value="">All statuses</option>
@@ -45,7 +104,7 @@ export default function Projects({ users, onOpen }: { users: CrmUser[]; onOpen: 
           <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> My projects
         </label>
         <form onSubmit={create} className="ml-auto flex gap-2">
-          <input className={selectCls} placeholder="New internal project…" value={name} onChange={(e) => setName(e.target.value)} />
+          <input className={selectCls} placeholder={`New ${PROJECT_TYPE[tab].label.toLowerCase()} project…`} value={name} onChange={(e) => setName(e.target.value)} />
           <button className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Create</button>
         </form>
       </div>
@@ -59,6 +118,8 @@ export default function Projects({ users, onOpen }: { users: CrmUser[]; onOpen: 
               <th className="px-4 py-3">Owner</th>
               <th className="px-4 py-3 w-48">Progress</th>
               <th className="px-4 py-3">Due</th>
+              {isBillable && <th className="px-4 py-3">Contract value</th>}
+              {isBillable && <th className="px-4 py-3">Billing</th>}
               <th className="px-4 py-3">Source</th>
             </tr>
           </thead>
@@ -76,11 +137,17 @@ export default function Projects({ users, onOpen }: { users: CrmUser[]; onOpen: 
                   <div className="mt-1 text-xs text-gray-400">{p.doneCount}/{p.taskCount} tasks</div>
                 </td>
                 <td className="px-4 py-3 text-gray-600">{fmtDate(p.dueDate)}</td>
+                {isBillable && <td className="px-4 py-3 text-gray-700">{fmtMoney(p.budget)}</td>}
+                {isBillable && <td className="px-4 py-3">{p.billingStatus && <Badge {...BILLING_STATUS[p.billingStatus]} />}</td>}
                 <td className="px-4 py-3 text-xs text-gray-500">{p.crmLeadId ? 'CRM lead' : 'Internal'}</td>
               </tr>
             ))}
             {projects.length === 0 && !error && (
-              <tr><td colSpan={6} className="px-4 py-10 text-center text-gray-400">No projects yet. Convert a lead from the CRM to start one.</td></tr>
+              <tr>
+                <td colSpan={isBillable ? 8 : 6} className="px-4 py-10 text-center text-gray-400">
+                  {isBillable ? 'No billable projects here. Convert a lead from the CRM to start one.' : 'No demo / POC projects yet.'}
+                </td>
+              </tr>
             )}
           </tbody>
         </table>

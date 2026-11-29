@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
-import type { CrmLead, Project } from '../lib/api'
+import type { CrmLead, Project, ProjectType } from '../lib/api'
 import { ErrorNote } from '../components/ui'
-import { fmtDate } from '../lib/format'
+import { PROJECT_TYPE, fmtDate } from '../lib/format'
 
 // Hand-off point from sales to operations: pick a CRM lead and turn it into a
 // project. Leads already converted link straight to their project.
@@ -17,10 +17,10 @@ export default function CrmLeads({ onOpenProject }: { onOpenProject: (id: string
       .catch((e: Error) => setError(e.message))
   }, [])
 
-  async function convert(lead: CrmLead) {
+  async function convert(lead: CrmLead, type: ProjectType) {
     setBusy(lead.id)
     try {
-      const p = await api<Project>(`/projects/from-lead/${lead.id}`, { method: 'POST', body: {} })
+      const p = await api<Project>(`/projects/from-lead/${lead.id}`, { method: 'POST', body: { type } })
       onOpenProject(p.id)
     } catch (e) {
       setError((e as Error).message)
@@ -59,9 +59,15 @@ export default function CrmLeads({ onOpenProject }: { onOpenProject: (id: string
                   {l.opsProjectId ? (
                     <button onClick={() => onOpenProject(l.opsProjectId!)} className="text-sm text-orange-600 hover:underline">Open project</button>
                   ) : (
-                    <button disabled={busy === l.id} onClick={() => convert(l)} className="rounded-xl bg-gradient-to-r from-rose-400 to-orange-400 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60">
-                      {busy === l.id ? 'Converting…' : 'Convert to project'}
-                    </button>
+                    <div className="inline-flex items-center gap-1.5">
+                      <span className="text-xs text-gray-400">{busy === l.id ? 'Converting…' : 'Convert as'}</span>
+                      <button disabled={busy === l.id} onClick={() => convert(l, 'BILLABLE')} title={PROJECT_TYPE.BILLABLE.hint} className="rounded-xl bg-gradient-to-r from-rose-400 to-orange-400 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60">
+                        Billable
+                      </button>
+                      <button disabled={busy === l.id} onClick={() => convert(l, 'POC')} title={PROJECT_TYPE.POC.hint} className="rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60">
+                        Demo / POC
+                      </button>
+                    </div>
                   )}
                 </td>
               </tr>

@@ -41,7 +41,14 @@ router.post('/', async (req: AuthRequest, res: Response) => {
     }),
     req.body,
   )
-  const entry = await prisma.timeEntry.create({ data: { ...data, userId: req.userId! } })
+  // Billable by default on BILLABLE projects; never billable on Demo / POC projects.
+  const task = await prisma.task.findFirst({
+    where: { id: data.taskId, deletedAt: null },
+    select: { project: { select: { type: true } } },
+  })
+  if (!task) throw new HttpError(404, 'Task not found.')
+  const isBillable = task.project.type === 'POC' ? false : (data.isBillable ?? true)
+  const entry = await prisma.timeEntry.create({ data: { ...data, isBillable, userId: req.userId! } })
   res.status(201).json(entry)
 })
 

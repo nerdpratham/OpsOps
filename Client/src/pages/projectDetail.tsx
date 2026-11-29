@@ -1,10 +1,71 @@
 import { useEffect, useState } from 'react'
 import { api, projectCode, userLabel, CRM_APP_URL } from '../lib/api'
-import type { CrmUser, Priority, ProjectDetail as Detail, ProjectStatus, Task, TaskStatus } from '../lib/api'
+import type { BillingStatus, CrmUser, Priority, ProjectDetail as Detail, ProjectStatus, ProjectType, Task, TaskStatus } from '../lib/api'
 import { Badge, ErrorNote, ProgressBar } from '../components/ui'
-import { PRIORITY, PROJECT_STATUS, TASK_STATUS, fmtDate, selectCls } from '../lib/format'
+import { BILLING_STATUS, PRIORITY, PROJECT_STATUS, PROJECT_TYPE, TASK_STATUS, fmtDate, fmtMoney, selectCls } from '../lib/format'
 
 const COLUMNS: TaskStatus[] = ['TODO', 'IN_PROGRESS', 'IN_REVIEW', 'BLOCKED', 'DONE']
+
+// Billed on completion: billing steps unlock once the project is Completed.
+function BillingPanel({ project, onPatch }: { project: Detail; onPatch: (body: object) => Promise<void> }) {
+  const [value, setValue] = useState(project.budget ?? '')
+  const [invoice, setInvoice] = useState(project.invoiceNumber ?? '')
+  const completed = project.status === 'COMPLETED'
+  const steps: BillingStatus[] = ['NOT_DUE', 'READY_TO_BILL', 'INVOICED', 'PAID']
+  const current = project.billingStatus ?? 'NOT_DUE'
+
+  return (
+    <div className="rounded-2xl border border-gray-100 bg-white p-5 flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="font-semibold text-gray-800">Billing</h3>
+        <span className="text-xs text-gray-400">
+          {completed ? 'Completed: ready for invoicing.' : 'Billed on completion. Mark the project Completed to start billing.'}
+        </span>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {steps.map((s, i) => {
+          const reached = steps.indexOf(current) >= i
+          const allowed = s === 'NOT_DUE' ? !completed : completed
+          return (
+            <button
+              key={s}
+              disabled={!allowed || s === current}
+              onClick={() => onPatch({ billingStatus: s })}
+              className={`rounded-full px-3 py-1 text-xs font-medium transition disabled:cursor-not-allowed
+                ${s === current ? BILLING_STATUS[s].cls + ' ring-2 ring-offset-1 ring-orange-200' : reached ? BILLING_STATUS[s].cls : 'bg-white border border-gray-200 text-gray-400'}
+                ${allowed && s !== current ? 'hover:border-orange-300' : ''} ${!allowed && s !== current ? 'opacity-50' : ''}`}
+            >
+              {i + 1}. {BILLING_STATUS[s].label}
+            </button>
+          )
+        })}
+      </div>
+      <div className="flex flex-wrap items-end gap-4 text-sm">
+        <label className="flex flex-col gap-1 text-xs text-gray-500">
+          Contract value (₹)
+          <input
+            type="number" min={0} className={selectCls} value={value}
+            onChange={(e) => setValue(e.target.value)}
+            onBlur={() => { if (String(value) !== String(project.budget ?? '')) onPatch({ budget: value === '' ? null : Number(value) }) }}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-xs text-gray-500">
+          Invoice number
+          <input
+            className={selectCls} value={invoice} placeholder="e.g. INV-2026-014"
+            onChange={(e) => setInvoice(e.target.value)}
+            onBlur={() => { if (invoice !== (project.invoiceNumber ?? '')) onPatch({ invoiceNumber: invoice || null }) }}
+          />
+        </label>
+        <div className="text-xs text-gray-500 flex gap-4">
+          <span>Value: <b className="text-gray-800">{fmtMoney(project.budget)}</b></span>
+          {project.invoicedAt && <span>Invoiced {fmtDate(project.invoicedAt)}</span>}
+          {project.paidAt && <span>Paid {fmtDate(project.paidAt)}</span>}
+        </div>
+      </div>
+    </div>
+  )
+}
 
 export default function ProjectDetail({ id, users, onBack }: { id: string; users: CrmUser[]; onBack: () => void }) {
   const [project, setProject] = useState<Detail | null>(null)
@@ -62,6 +123,18 @@ export default function ProjectDetail({ id, users, onBack }: { id: string; users
             {project.description && <p className="mt-1 text-sm text-gray-500 max-w-2xl">{project.description}</p>}
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <select
+              className={selectCls}
+              value={project.type}
+              onChange={(e) => {
+                const type = e.target.value as ProjectType
+                if (type === 'POC' && project.billingStatus && project.billingStatus !== 'NOT_DUE'
+                  && !confirm('Switching to Demo / POC clears this project\'s billing details. Continue?')) return
+                patchProject({ type })
+              }}
+            >
+              {Object.entries(PROJECT_TYPE).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+            </select>
             <select className={selectCls} value={project.status} onChange={(e) => patchProject({ status: e.target.value as ProjectStatus })}>
               {Object.entries(PROJECT_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
             </select>
@@ -81,6 +154,14 @@ export default function ProjectDetail({ id, users, onBack }: { id: string; users
           )}
         </div>
       </div>
+
+      {project.type === 'BILLABLE' ? (
+        <BillingPanel key={project.updatedAt} project={project} onPatch={patchProject} />
+      ) : (
+        <div className="rounded-2xl border border-fuchsia-100 bg-fuchsia-50/40 px-5 py-3 text-sm text-fuchsia-800">
+          Demo / POC project: not billed, and time logged here is non-billable. Switch the type to Billable if it turns into paid work.
+        </div>
+      )}
 
       <ErrorNote error={error} />
 

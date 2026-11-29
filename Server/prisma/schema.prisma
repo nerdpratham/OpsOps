@@ -47,6 +47,21 @@ enum MilestoneStatus {
   MISSED
 }
 
+// BILLABLE: client work, invoiced on completion.
+// POC: demos / proofs of concept, never billed (can be upgraded to BILLABLE).
+enum ProjectType {
+  BILLABLE
+  POC
+}
+
+// Only used for BILLABLE projects; null for POC.
+enum BillingStatus {
+  NOT_DUE        // work in progress
+  READY_TO_BILL  // set automatically when the project is completed
+  INVOICED
+  PAID
+}
+
 enum ProjectRole {
   MANAGER
   MEMBER
@@ -62,6 +77,13 @@ model Project {
   description String?
   status      ProjectStatus @default(PLANNING)
   priority    Priority      @default(MEDIUM)
+  type        ProjectType   @default(BILLABLE)
+
+  // Billing (BILLABLE projects only). `budget` is the contract value.
+  billingStatus BillingStatus? @map("billing_status")
+  invoiceNumber String?        @map("invoice_number")
+  invoicedAt    DateTime?      @map("invoiced_at")
+  paidAt        DateTime?      @map("paid_at")
 
   // Links into the CRM (ids from leads/Server). Nullable: internal projects
   // need not originate from a lead.
@@ -87,6 +109,7 @@ model Project {
   activity   ActivityLog[]
 
   @@index([status])
+  @@index([type, billingStatus])
   @@index([ownerUserId])
   @@index([crmPlantId])
   @@index([deletedAt])

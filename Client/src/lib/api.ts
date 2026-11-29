@@ -28,6 +28,13 @@ export type CrmLead = {
 export type ProjectStatus = 'PLANNING' | 'ACTIVE' | 'ON_HOLD' | 'COMPLETED' | 'CANCELLED'
 export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'IN_REVIEW' | 'BLOCKED' | 'DONE'
 export type Priority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT'
+export type ProjectType = 'BILLABLE' | 'POC'
+export type BillingStatus = 'NOT_DUE' | 'READY_TO_BILL' | 'INVOICED' | 'PAID'
+
+export type ProjectSummary = {
+  types: Partial<Record<ProjectType, number>>
+  billing: Partial<Record<BillingStatus, { count: number; value: number }>>
+}
 
 export type Project = {
   id: string
@@ -36,6 +43,11 @@ export type Project = {
   description: string | null
   status: ProjectStatus
   priority: Priority
+  type: ProjectType
+  billingStatus: BillingStatus | null
+  invoiceNumber: string | null
+  invoicedAt: string | null
+  paidAt: string | null
   crmLeadId: string | null
   crmPlantId: string | null
   ownerUserId: string
